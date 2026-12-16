@@ -41,6 +41,28 @@ pub struct DaemonConfig {
     pub open_ui_on_launch: bool,
     pub platform: String,
     pub handle_macos_aggregates: bool,
+
+    #[serde(default)]
+    pub stream_deck: StreamDeckStatus,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct StreamDeckStatus {
+    pub enabled: bool,
+    pub host: Option<String>,
+
+    #[serde(default)]
+    pub connection: StreamDeckConnection,
+}
+
+/// The state of the connection to the official TC-Helicon Stream Deck plugin
+#[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StreamDeckConnection {
+    #[default]
+    Disabled,
+    Connecting,
+    Connected,
+    NotConnected,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

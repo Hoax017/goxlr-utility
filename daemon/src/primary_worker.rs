@@ -6,6 +6,7 @@ use crate::firmware::firmware_update::{
     do_firmware_update, start_firmware_update,
 };
 use crate::platform::{get_ui_app_path, has_autostart, set_autostart};
+use crate::stream_deck::{PluginLocations, StreamDeckHandle};
 use crate::{
     FIRMWARE_PATHS, FileManager, PatchEvent, SYSTEM_LOCALE, SettingsHandle, Shutdown, VERSION,
 };
@@ -14,7 +15,7 @@ use enum_map::EnumMap;
 use goxlr_ipc::{
     Activation, ColourWay, DaemonCommand, DaemonConfig, DaemonStatus, DriverDetails, Files,
     FirmwareSource, FirmwareStatus, GoXLRCommand, HardwareStatus, HttpSettings, Locale, PathTypes,
-    Paths, SampleFile, UpdateState, UsbProductInformation,
+    Paths, SampleFile, StreamDeckConnection, StreamDeckStatus, UpdateState, UsbProductInformation,
 };
 use goxlr_types::{DeviceType, FirmwareDetails, VersionNumber};
 use goxlr_usb::device::base::GoXLRDevice;
@@ -78,7 +79,10 @@ pub async fn spawn_usb_handler(
     settings: SettingsHandle,
     http_settings: HttpSettings,
     mut file_manager: FileManager,
+    stream_deck: StreamDeckHandle,
 ) {
+    let mut stream_deck_rx = stream_deck.subscribe();
+
     let mut firmware_version = None;
 
     // We can probably either merge these, or struct them..
@@ -133,6 +137,7 @@ pub async fn spawn_usb_handler(
         &devices_firmware,
         files.clone(),
         &app_check,
+        stream_deck.connection(),
     )
     .await;
 
@@ -144,6 +149,9 @@ pub async fn spawn_usb_handler(
         tokio::select! {
             Some(version) = firmware_receiver.recv() => {
                 firmware_version = Some(version);
+                change_found = true;
+            },
+            Ok(()) = stream_deck_rx.changed() => {
                 change_found = true;
             },
             Some(received) = firmware_update_receiver.recv() => {
@@ -490,6 +498,34 @@ pub async fn spawn_usb_handler(
                                 change_found = true;
                                 let _ = sender.send(Ok(()));
                             }
+                            DaemonCommand::SetStreamDeckEnabled(enabled) => {
+                                settings.set_stream_deck_enabled(enabled).await;
+                                settings.save().await;
+
+                                stream_deck.request_reconnect();
+
+                                change_found = true;
+                                let _ = sender.send(Ok(()));
+                            }
+                            DaemonCommand::SetStreamDeckHost(host) => {
+                                let host = host.map(|h| h.trim().to_owned()).filter(|h| !h.is_empty());
+                                settings.set_stream_deck_host(host).await;
+                                settings.save().await;
+
+                                change_found = true;
+                                let _ = sender.send(Ok(()));
+                            }
+                            DaemonCommand::InstallStreamDeckPlugin => {
+                                let result = PluginLocations::system().install();
+                                if let Err(e) = &result {
+                                    warn!("Unable to install the Stream Deck plugin: {}", e);
+                                }
+                                let _ = sender.send(result);
+                            }
+                            DaemonCommand::StreamDeckReconnect => {
+                                stream_deck.request_reconnect();
+                                let _ = sender.send(Ok(()));
+                            }
                         }
                     },
 
@@ -631,6 +667,7 @@ pub async fn spawn_usb_handler(
                 &devices_firmware,
                 files.clone(),
                 &app_check,
+                stream_deck.connection(),
             )
             .await;
 
@@ -662,6 +699,7 @@ async fn get_daemon_status(
     firmware_state: &HashMap<String, FirmwareUpdateState>,
     files: Files,
     app_check: &Option<String>,
+    stream_deck_connection: StreamDeckConnection,
 ) -> DaemonStatus {
     let mut status = DaemonStatus {
         config: DaemonConfig {
@@ -686,6 +724,11 @@ async fn get_daemon_status(
             },
             platform: env::consts::OS.to_string(),
             handle_macos_aggregates: settings.get_macos_handle_aggregates().await,
+            stream_deck: StreamDeckStatus {
+                enabled: settings.get_stream_deck_enabled().await,
+                host: settings.get_stream_deck_host().await,
+                connection: stream_deck_connection,
+            },
         },
         paths: Paths {
             profile_directory: settings.get_profile_directory().await,

@@ -132,6 +132,12 @@ pub enum DaemonCommand {
     ApplySampleChange,
 
     HandleMacOSAggregates(bool),
+
+    // Official TC-Helicon Stream Deck plugin support
+    SetStreamDeckEnabled(bool),
+    SetStreamDeckHost(Option<String>),
+    StreamDeckReconnect,
+    InstallStreamDeckPlugin,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

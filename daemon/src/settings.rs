@@ -75,6 +75,8 @@ impl SettingsHandle {
                 firmware_source: None,
                 devices: Some(Default::default()),
                 sample_gain: Some(Default::default()),
+                stream_deck_enabled: Some(false),
+                stream_deck_host: None,
             }
         });
 
@@ -152,6 +154,10 @@ impl SettingsHandle {
 
         if settings.devices.is_none() {
             settings.devices = Some(Default::default());
+        }
+
+        if settings.stream_deck_enabled.is_none() {
+            settings.stream_deck_enabled = Some(false);
         }
 
         let handle = SettingsHandle {
@@ -240,6 +246,26 @@ impl SettingsHandle {
     pub async fn set_macos_handle_aggregates(&self, enabled: bool) {
         let mut settings = self.settings.write().await;
         settings.macos_handle_aggregates = Some(enabled);
+    }
+
+    pub async fn get_stream_deck_enabled(&self) -> bool {
+        let settings = self.settings.read().await;
+        settings.stream_deck_enabled.unwrap_or(false)
+    }
+
+    pub async fn set_stream_deck_enabled(&self, enabled: bool) {
+        let mut settings = self.settings.write().await;
+        settings.stream_deck_enabled = Some(enabled);
+    }
+
+    pub async fn get_stream_deck_host(&self) -> Option<String> {
+        let settings = self.settings.read().await;
+        settings.stream_deck_host.clone()
+    }
+
+    pub async fn set_stream_deck_host(&self, host: Option<String>) {
+        let mut settings = self.settings.write().await;
+        settings.stream_deck_host = host;
     }
 
     pub async fn get_macos_handle_aggregates(&self) -> bool {
@@ -720,6 +746,8 @@ pub struct Settings {
     firmware_source: Option<FirmwareSource>,
     devices: Option<HashMap<String, DeviceSettings>>,
     sample_gain: Option<HashMap<String, u8>>,
+    stream_deck_enabled: Option<bool>,
+    stream_deck_host: Option<String>,
 }
 
 impl Settings {

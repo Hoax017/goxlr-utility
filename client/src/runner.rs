@@ -3,8 +3,8 @@ use crate::cli::{
     CoughButtonBehaviours, Echo, EffectsCommands, EqualiserCommands, EqualiserMiniCommands,
     FaderCommands, FaderLightingCommands, FadersAllLightingCommands, FirmwareCommands, Gender,
     HardTune, LightingCommands, Megaphone, MicrophoneCommands, NoiseGateCommands, Pitch,
-    ProfileAction, ProfileType, Reverb, Robot, SamplerCommands, Scribbles, SubCommands,
-    SubmixCommands,
+    ProfileAction, ProfileType, Reverb, Robot, SamplerCommands, Scribbles, StreamDeckCommands,
+    SubCommands, SubmixCommands,
 };
 use crate::cli::{Cli, DeviceSettings};
 use crate::microphone::apply_microphone_controls;
@@ -15,7 +15,7 @@ use goxlr_ipc::client::Client;
 use goxlr_ipc::clients::ipc::ipc_client::IPCClient;
 use goxlr_ipc::clients::ipc::ipc_socket::Socket;
 use goxlr_ipc::clients::web::web_client::WebClient;
-use goxlr_ipc::{DaemonRequest, DaemonResponse, MixerStatus, UsbProductInformation};
+use goxlr_ipc::{DaemonCommand, DaemonRequest, DaemonResponse, MixerStatus, UsbProductInformation};
 use goxlr_types::{ChannelName, DeviceType, FaderName, InputDevice, MicrophoneType, OutputDevice};
 
 use interprocess::local_socket::tokio::prelude::LocalSocketStream;
@@ -1049,6 +1049,36 @@ pub async fn run_cli() -> Result<()> {
                     FirmwareCommands::ClearFirmwareUpdate => {
                         client
                             .daemon_command(DaemonRequest::ClearFirmwareState(serial.to_string()))
+                            .await?;
+                    }
+                },
+                SubCommands::StreamDeck { command } => match command {
+                    StreamDeckCommands::Enabled { enabled } => {
+                        client
+                            .daemon_command(DaemonRequest::Daemon(
+                                DaemonCommand::SetStreamDeckEnabled(*enabled),
+                            ))
+                            .await?;
+                    }
+                    StreamDeckCommands::Host { host } => {
+                        client
+                            .daemon_command(DaemonRequest::Daemon(
+                                DaemonCommand::SetStreamDeckHost(host.clone()),
+                            ))
+                            .await?;
+                    }
+                    StreamDeckCommands::Reconnect => {
+                        client
+                            .daemon_command(DaemonRequest::Daemon(
+                                DaemonCommand::StreamDeckReconnect,
+                            ))
+                            .await?;
+                    }
+                    StreamDeckCommands::InstallPlugin => {
+                        client
+                            .daemon_command(DaemonRequest::Daemon(
+                                DaemonCommand::InstallStreamDeckPlugin,
+                            ))
                             .await?;
                     }
                 },

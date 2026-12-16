@@ -37,6 +37,7 @@ use crate::servers::http_server::spawn_http_server;
 use crate::servers::ipc_server::{bind_socket, spawn_ipc_server};
 use crate::settings::SettingsHandle;
 use crate::shutdown::Shutdown;
+use crate::stream_deck::{StreamDeckHandle, spawn_stream_deck_service};
 use crate::tts::spawn_tts_service;
 
 mod audio;
@@ -52,6 +53,7 @@ mod profile;
 mod servers;
 mod settings;
 mod shutdown;
+mod stream_deck;
 mod tray;
 mod tts;
 
@@ -322,6 +324,8 @@ async fn run_utility() -> Result<()> {
 
     let (ready_tx, ready_rx) = oneshot::channel();
 
+    let stream_deck = StreamDeckHandle::new();
+
     // Start the USB Device Handler
     let usb_handle = tokio::spawn(spawn_usb_handler(
         usb_rx,
@@ -334,6 +338,7 @@ async fn run_utility() -> Result<()> {
         settings.clone(),
         http_settings.clone(),
         file_manager,
+        stream_deck.clone(),
     ));
 
     // Wait until the handler is setup
@@ -381,6 +386,15 @@ async fn run_utility() -> Result<()> {
         shutdown.clone(),
     ));
 
+    // Start the Stream Deck Service..
+    let stream_deck_handle = tokio::spawn(spawn_stream_deck_service(
+        settings.clone(),
+        usb_tx.clone(),
+        broadcast_tx.clone(),
+        stream_deck,
+        shutdown.clone(),
+    ));
+
     let mut local_shutdown = shutdown.clone();
     let state = DaemonState {
         tts_sender,
@@ -423,6 +437,7 @@ async fn run_utility() -> Result<()> {
             server.stop(false),
             file_handle,
             tts_handle,
+            stream_deck_handle,
             event_handle,
             platform_handle
         );
@@ -432,6 +447,7 @@ async fn run_utility() -> Result<()> {
             communications_handle,
             file_handle,
             tts_handle,
+            stream_deck_handle,
             event_handle,
             platform_handle
         );

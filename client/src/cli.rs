@@ -69,6 +69,12 @@ pub enum SubCommands {
         command: FirmwareCommands,
     },
 
+    /// Official TC-Helicon Stream Deck plugin support
+    StreamDeck {
+        #[command(subcommand)]
+        command: StreamDeckCommands,
+    },
+
     /// Profile Settings
     Profiles {
         #[command(subcommand)]
@@ -190,6 +196,25 @@ pub enum FirmwareCommands {
 
     ContinueFirmwareUpdate,
     ClearFirmwareUpdate,
+}
+
+#[derive(Subcommand, Debug)]
+#[command(arg_required_else_help = true)]
+pub enum StreamDeckCommands {
+    /// Connect to the official TC-Helicon Stream Deck plugin (as the GoXLR App would)
+    Enabled {
+        #[arg(value_parser, action = ArgAction::Set)]
+        enabled: bool,
+    },
+
+    /// The computer running the Stream Deck software, leave empty for this computer
+    Host { host: Option<String> },
+
+    /// Retry connecting to the Stream Deck plugin now
+    Reconnect,
+
+    /// Install the official plugin, using the installer from the official GoXLR App
+    InstallPlugin,
 }
 
 #[derive(Subcommand, Debug)]
